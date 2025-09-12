@@ -1,5 +1,8 @@
 package com.angel.minipokedexui;
 
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.*;
@@ -22,6 +25,7 @@ public class MainActivity extends AppCompatActivity {
     private Switch swDetails;
     private ImageView ivPokemon;
     private TextView tvBasic, tvDetails;
+    private ProgressBar progressBar;
 
     private PokeApi pokeApi;
     private PokemonResponse currentPokemon;
@@ -50,10 +54,17 @@ public class MainActivity extends AppCompatActivity {
         ivPokemon = findViewById(R.id.ivPokemon);
         tvBasic = findViewById(R.id.tvBasic);
         tvDetails = findViewById(R.id.tvDetails);
+        progressBar = findViewById(R.id.progressBar);
     }
 
     private void initApi() {
         pokeApi = ApiClient.getPokeApi();
+    }
+
+    private boolean isNetworkAvailable() {
+        ConnectivityManager connectivityManager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        NetworkInfo activeNetworkInfo = connectivityManager.getActiveNetworkInfo();
+        return activeNetworkInfo != null && activeNetworkInfo.isConnected();
     }
 
     private void setupListeners() {
@@ -92,6 +103,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void searchPokemon(String nameOrId) {
+        if (!isNetworkAvailable()) {
+            Toast.makeText(this, "No hay conexión a internet", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        progressBar.setVisibility(View.VISIBLE);
         btnSearch.setEnabled(false);
         btnRandom.setEnabled(false);
 
@@ -99,6 +116,7 @@ public class MainActivity extends AppCompatActivity {
         call.enqueue(new Callback<PokemonResponse>() {
             @Override
             public void onResponse(Call<PokemonResponse> call, Response<PokemonResponse> response) {
+                progressBar.setVisibility(View.GONE);
                 btnSearch.setEnabled(true);
                 btnRandom.setEnabled(true);
 
@@ -106,15 +124,26 @@ public class MainActivity extends AppCompatActivity {
                     currentPokemon = response.body();
                     displayPokemon();
                 } else {
-                    Toast.makeText(MainActivity.this, "Pokémon no encontrado", Toast.LENGTH_SHORT).show();
+                    if (response.code() == 404) {
+                        Toast.makeText(MainActivity.this, "Pokémon no encontrado", Toast.LENGTH_SHORT).show();
+                        clearPokemonData();
+                    } else {
+                        Toast.makeText(MainActivity.this, "Error al buscar Pokémon: " + response.code(), Toast.LENGTH_SHORT).show();
+                    }
                 }
             }
 
             @Override
             public void onFailure(Call<PokemonResponse> call, Throwable t) {
+                progressBar.setVisibility(View.GONE);
                 btnSearch.setEnabled(true);
                 btnRandom.setEnabled(true);
-                Toast.makeText(MainActivity.this, "Error de conexión: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+                // Check network again in case it dropped during the call
+                if (!isNetworkAvailable()) {
+                    Toast.makeText(MainActivity.this, "Error de conexión: Verifica tu conexión a internet", Toast.LENGTH_LONG).show();
+                } else {
+                    Toast.makeText(MainActivity.this, "Error: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+                }
             }
         });
     }
@@ -155,7 +184,11 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void updatePokemonImage() {
-        if (currentPokemon == null || currentPokemon.sprites == null) return;
+        if (currentPokemon == null || currentPokemon.sprites == null) {
+            ivPokemon.setImageResource(R.drawable.ic_launcher_foreground); // Fallback if no current pokemon
+            // Toast.makeText(this, "Imagen no disponible", Toast.LENGTH_SHORT).show(); // Optional: Inform user
+            return;
+        }
 
         String imageUrl = null;
         boolean isShiny = cbShiny.isChecked();
@@ -186,20 +219,20 @@ public class MainActivity extends AppCompatActivity {
         if (imageUrl != null && !imageUrl.isEmpty()) {
             Glide.with(this)
                     .load(imageUrl)
-                    .placeholder(R.drawable.ic_launcher_foreground)
-                    .error(R.drawable.ic_launcher_foreground)
+                    .placeholder(R.drawable.ic_launcher_foreground) // Consider creating a specific placeholder
+                    .error(R.drawable.ic_launcher_foreground) // Consider creating a specific error drawable
                     .into(ivPokemon);
         } else {
-            Toast.makeText(this, "Imagen no disponible", Toast.LENGTH_SHORT).show();
+            ivPokemon.setImageResource(R.drawable.ic_launcher_foreground); // Fallback if no image URL
+            Toast.makeText(this, "Imagen no disponible para la selección actual", Toast.LENGTH_SHORT).show();
         }
     }
 
-    private void clearAll() {
-        etQuery.setText("");
+    private void clearPokemonData() {
         tvBasic.setText("Nombre / ID");
         tvDetails.setText("Detalles (tipo, peso, habilidades...)");
         tvDetails.setVisibility(View.GONE);
-        ivPokemon.setImageResource(R.drawable.ic_launcher_foreground);
+        ivPokemon.setImageResource(R.drawable.ic_launcher_foreground); // Use a consistent placeholder
 
         cbShiny.setChecked(false);
         tgSpriteArtwork.setChecked(false);
@@ -209,6 +242,11 @@ public class MainActivity extends AppCompatActivity {
         rbBack.setEnabled(true);
 
         currentPokemon = null;
+    }
+
+    private void clearAll() {
+        etQuery.setText("");
+        clearPokemonData();
     }
 
     private String capitalize(String str) {
