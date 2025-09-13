@@ -6,6 +6,7 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
     tools:context=".MainActivity">
     <ScrollView
         android:fillViewport="true"
@@ -21,11 +22,11 @@
             <!-- Título -->
             <TextView
                 android:id="@+id/tvTitle"
-                android:text="Mini PokeDex UI"
-                android:textStyle="bold"
-                android:textSize="22sp"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
+                android:layout_height="wrap_content"
+                android:text="Mini PokeDex UI"
+                android:textSize="22sp"
+                android:textStyle="bold" />
 
             <!-- EditText con Hint -->
             <EditText

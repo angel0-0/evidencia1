@@ -4,6 +4,7 @@ import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 import android.widget.*;
 import androidx.appcompat.app.AppCompatActivity;
@@ -14,6 +15,8 @@ import retrofit2.Response;
 import java.util.Random;
 
 public class MainActivity extends AppCompatActivity {
+
+    private static final String TAG = "MainActivity"; // Tag para logs
 
     private EditText etQuery;
     private Button btnSearch, btnClear;
@@ -122,6 +125,13 @@ public class MainActivity extends AppCompatActivity {
 
                 if (response.isSuccessful() && response.body() != null) {
                     currentPokemon = response.body();
+                    Log.d(TAG, "Pokémon encontrado: " + currentPokemon.name);
+                    if (currentPokemon.sprites != null && currentPokemon.sprites.other != null && currentPokemon.sprites.other.official_artwork != null) {
+                        Log.d(TAG, "Artwork default URL: " + currentPokemon.sprites.other.official_artwork.front_default);
+                        Log.d(TAG, "Artwork shiny URL: " + currentPokemon.sprites.other.official_artwork.front_shiny);
+                    } else {
+                        Log.d(TAG, "Artwork URLs no disponibles en la respuesta.");
+                    }
                     displayPokemon();
                 } else {
                     if (response.code() == 404) {
@@ -138,7 +148,7 @@ public class MainActivity extends AppCompatActivity {
                 progressBar.setVisibility(View.GONE);
                 btnSearch.setEnabled(true);
                 btnRandom.setEnabled(true);
-                // Check network again in case it dropped during the call
+                Log.e(TAG, "Error en la llamada a la API", t);
                 if (!isNetworkAvailable()) {
                     Toast.makeText(MainActivity.this, "Error de conexión: Verifica tu conexión a internet", Toast.LENGTH_LONG).show();
                 } else {
@@ -185,8 +195,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void updatePokemonImage() {
         if (currentPokemon == null || currentPokemon.sprites == null) {
+            Log.d(TAG, "updatePokemonImage: currentPokemon o sprites es null, seteando placeholder.");
             ivPokemon.setImageResource(R.drawable.ic_launcher_foreground); // Fallback if no current pokemon
-            // Toast.makeText(this, "Imagen no disponible", Toast.LENGTH_SHORT).show(); // Optional: Inform user
             return;
         }
 
@@ -195,16 +205,28 @@ public class MainActivity extends AppCompatActivity {
         boolean isArtwork = tgSpriteArtwork.isChecked();
         boolean isFront = rbFront.isChecked();
 
+        Log.d(TAG, "updatePokemonImage: Shiny=" + isShiny + ", Artwork=" + isArtwork + ", Front=" + isFront);
+
         if (isArtwork) {
-            // Official Artwork (solo frente)
+            Log.d(TAG, "updatePokemonImage: Intentando cargar Artwork.");
             if (currentPokemon.sprites.other != null &&
                     currentPokemon.sprites.other.official_artwork != null) {
-                imageUrl = isShiny ?
-                        currentPokemon.sprites.other.official_artwork.front_shiny :
-                        currentPokemon.sprites.other.official_artwork.front_default;
+                PokemonResponse.Sprites.Other.OfficialArtwork artwork = currentPokemon.sprites.other.official_artwork;
+                Log.d(TAG, "Artwork URLs: Default='" + artwork.front_default + "', Shiny='" + artwork.front_shiny + "'");
+                if (isShiny) {
+                    imageUrl = artwork.front_shiny;
+                    if (imageUrl == null || imageUrl.isEmpty()) {
+                        Log.d(TAG, "Artwork Shiny no disponible o vacío, usando Default como fallback.");
+                        imageUrl = artwork.front_default;
+                    }
+                } else {
+                    imageUrl = artwork.front_default;
+                }
+            } else {
+                Log.d(TAG, "updatePokemonImage: official_artwork es null.");
             }
         } else {
-            // Sprites normales
+            Log.d(TAG, "updatePokemonImage: Intentando cargar Sprite.");
             if (isFront) {
                 imageUrl = isShiny ?
                         currentPokemon.sprites.front_shiny :
@@ -216,6 +238,8 @@ public class MainActivity extends AppCompatActivity {
             }
         }
 
+        Log.d(TAG, "updatePokemonImage: URL de imagen seleccionada: " + imageUrl);
+
         if (imageUrl != null && !imageUrl.isEmpty()) {
             Glide.with(this)
                     .load(imageUrl)
@@ -223,6 +247,7 @@ public class MainActivity extends AppCompatActivity {
                     .error(R.drawable.ic_launcher_foreground) // Consider creating a specific error drawable
                     .into(ivPokemon);
         } else {
+            Log.d(TAG, "updatePokemonImage: imageUrl es null o vacío, seteando placeholder y mostrando Toast.");
             ivPokemon.setImageResource(R.drawable.ic_launcher_foreground); // Fallback if no image URL
             Toast.makeText(this, "Imagen no disponible para la selección actual", Toast.LENGTH_SHORT).show();
         }
@@ -242,11 +267,13 @@ public class MainActivity extends AppCompatActivity {
         rbBack.setEnabled(true);
 
         currentPokemon = null;
+        Log.d(TAG, "clearPokemonData: Datos del Pokémon limpiados.");
     }
 
     private void clearAll() {
         etQuery.setText("");
         clearPokemonData();
+        Log.d(TAG, "clearAll: Todo limpiado.");
     }
 
     private String capitalize(String str) {

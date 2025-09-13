@@ -1,5 +1,7 @@
 package com.angel.minipokedexui;
 
+import com.google.gson.annotations.SerializedName;
+
 public class PokemonResponse {
     public int id;
     public String name;
@@ -16,6 +18,7 @@ public class PokemonResponse {
         public Other other;
 
         public static class Other {
+            @SerializedName("official-artwork")
             public OfficialArtwork official_artwork;
 
             public static class OfficialArtwork {
